@@ -1769,6 +1769,27 @@ ol.txl li b{color:var(--ink);font-weight:600}
 :root{--bad:#8C1535}
 #bReset,#qRetry,#bReplay,.bc-redo{--sc:#8E1B22;--se:#E9A79F}
 @media (max-width:900px){.agent.quiet:not(.open):not(:hover):not(:focus-within){opacity:1}.ag-say{background:#fff;opacity:1}}
+
+/* v12 · topik Materi dikunci bertahap */
+.mm-row.locked .mm-letter{filter:grayscale(.85);opacity:.55}
+.mm-row.locked .mm-part{opacity:.6;cursor:not-allowed}
+.mm-row.locked .mm-part:hover{transform:none;box-shadow:none}
+.mm-row.locked .hm-min,.mm-row.locked .hm-txt h3{opacity:.7}
+.mm-row.locked .mm-part{color:#7A7992;background:rgba(255,255,255,.55);border-color:#CFCBE0}.mm-row.locked .mm-part svg{color:#9C9AB4}
+
+/* v12 · warna lima bagian respons sama dengan lima kriteria */
+.tile.t4{background:var(--biru)}.tile.t5{background:var(--pink);--ink:#2A0C26;--ink2:#4A1D44}
+.five .s1{background:var(--krem)}.five .s2{background:var(--mint)}.five .s3{background:var(--biru)}
+/* v12 · kartu kriteria: Respo bertanya di dalam kartu supaya tidak kosong */
+.fk-say{display:flex;align-items:flex-end;gap:8px;width:100%;margin-top:2px}
+.fk-bot{flex:none;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:var(--sh-sm);display:grid;place-items:center;overflow:hidden}
+.fk-bot svg{width:34px;height:34px}
+.fk-bub{position:relative;flex:1;min-width:0;background:rgba(255,255,255,.82);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14.5px;line-height:1.4;font-weight:500;color:var(--ink)}
+.fk.f5 .fk-bub{color:#2A0C26}
+.fk-front b{margin-top:auto}
+@media (max-width:640px){.fk-front{min-height:170px}}
+@media (min-width:641px){.fk-in{min-height:200px}.fk-bot{width:50px;height:50px}.fk-bot svg{width:38px;height:38px}}
+@media (min-width:641px){.fk-in{min-height:184px}}
 </style>
 </head>
 <body>
@@ -1849,6 +1870,9 @@ function userSummary(id) { let st = null; try { st = JSON.parse(lsGet(kState(id)
 { const cid = lsGet(K_CUR); if (cid) loadUser(cid); if (!U && /[?&]uji\b/.test(location.search)) createUser('Peserta Uji', 'Usaha Uji'); }
 const materiDone = () => ['A', 'B', 'C', 'D'].every(k => S.done[k]);
 const materiCount = () => ['A', 'B', 'C', 'D'].filter(k => S.done[k]).length;
+/* topik dibuka bertahap: B setelah A, C setelah B, D setelah C (topik yang sudah selesai tetap terbuka) */
+const topicLocked = k => { const i = 'ABCD'.indexOf(k); return i > 0 && !S.done[k] && !S.done['ABCD'[i - 1]]; };
+const topicLockMsg = k => `Terkunci. Topik ${k} terbuka setelah Topik ${'ABCD'['ABCD'.indexOf(k) - 1]} selesai.`;
 const doneCount = () => PROG.filter(k => S.done[k]).length;
 function fill(k) { if (S.done[k]) return 1; const sc = PROG_META[k].scenes; if (sc.length < 2) return 0; return sc.filter(s => S.seen[s]).length / sc.length * 0.9; }
 const pct = () => Math.round(PROG.reduce((a, k) => a + fill(k), 0) / PROG.length * 100);
@@ -1928,6 +1952,8 @@ function renderRoute() {
   if (cur && SC[cur] && SC[cur].leave) SC[cur].leave();
   cur = id;
   const def = SC[id] || placeholder(id);
+  const tkey = cardOf(id);
+  if (tkey && topicLocked(tkey)) { cur = null; go('s05'); setTimeout(() => toast(`${ic('lock')}<span>${topicLockMsg(tkey)}</span>`), 120); return; }
   if (def.allow) { const al = def.allow(); if (al) { cur = null; go(al.to); setTimeout(() => toast(`${ic('lock')}<span>${al.msg}</span>`), 120); return; } }
   if (id !== 's01' && id !== 's00' && U) { S.last = id; save(); }
   renderNav(id, def);
@@ -2022,8 +2048,10 @@ function openDrawer() {
   });
 }
 function openNotice({ title, text, ok = 'Oke', cancel, onOk, tone = '' }) {
+  /* satu pop-up dengan judul yang sama hanya boleh terbuka sekali, supaya tidak menumpuk */
+  const dup = $$('#layer .notice').find(n => n.dataset.nt === title); if (dup) return { el: dup.closest('.layer-item'), close: (r) => dup.closest('.layer-item')._close(r) };
   const L = openLayer(`<div class="modal-wrap clear"><div class="scrim" data-close></div>
-    <div class="modal notice" role="alertdialog" aria-modal="true" aria-labelledby="ntT" aria-describedby="ntB">
+    <div class="modal notice" data-nt="${title.replace(/"/g, '&quot;')}" role="alertdialog" aria-modal="true" aria-labelledby="ntT" aria-describedby="ntB">
       <div class="alert">${ic('info')}</div><h2 id="ntT">${title}</h2><p class="body" id="ntB">${text}</p>
       <div class="acts"><button class="btn btn-primary" id="ntOk" data-autofocus>${ok}</button>${cancel ? `<button class="btn btn-ghost" data-close>${cancel}</button>` : ''}</div>
     </div></div>`);
@@ -2814,7 +2842,6 @@ SC.s13 = {
     });
     $('#bInfo', root).onclick = platformNote;
     prog(); wireCardNav(root, { back: 's05', next: 's14', id: 's13' });
-    if (!S.seen.s13pop) setTimeout(platformNote, 250);
   }
 };
 
@@ -3412,7 +3439,7 @@ SC.s17 = {
           <div class="msg bot big17"><span class="tag">${ic('sparkles')} Chatbot AI</span>
             <p>${SEGS17.map((s, i) => `<span class="seg5 s${i} ${lit(i)}" id="seg${i}"><sup>${i + 1}</sup>${s}</span>`).join(' ')}</p></div>
           <p class="small muted" style="margin-top:12px">Respons yang baik tersusun dari lima bagian. Ketuk tiap bagian di sebelah untuk melihat tempatnya pada contoh.</p></div>
-        <div class="tiles"><h3>Lima bagian respons awal</h3>${tiles(PARTS17, 'resp-', ['', 't2', 't3'])}
+        <div class="tiles"><h3>Lima bagian respons awal</h3>${tiles(PARTS17, 'resp-', ['', 't2', 't3', 't4', 't5'])}
           <div class="status" id="st2">${ic('mouse-pointer-click')} Ketuk tiap kartu untuk membacanya (${seen('resp-', 5)} dari 5 dibuka)</div></div></div>`;
     }
     function s3() {
@@ -3512,15 +3539,15 @@ SC.s18 = {
 
 /* ================= data bersama ================= */
 const KRIT19 = [
-  { icon: 'badge-check', name: 'Ketepatan informasi', tone: 'f1', def: 'Angka, jadwal, dan alamat yang disebut chatbot sesuai dengan lembar informasi usaha.',
+  { icon: 'badge-check', name: 'Ketepatan informasi', q: 'Angka dan jadwalnya sudah sama dengan lembar?', mood: 'think', tone: 'f1', def: 'Angka, jadwal, dan alamat yang disebut chatbot sesuai dengan lembar informasi usaha.',
     ok: 'Nastar 500 gram Rp85.000.', no: 'Nastar 500 gram Rp95.000.' },
-  { icon: 'target', name: 'Relevansi', tone: 'f2', def: 'Chatbot menjawab hal yang ditanyakan pelanggan, bukan hal lain.',
+  { icon: 'target', name: 'Relevansi', q: 'Jawabannya nyambung dengan yang ditanya?', mood: 'hi', tone: 'f2', def: 'Chatbot menjawab hal yang ditanyakan pelanggan, bukan hal lain.',
     ok: 'Ditanya jam buka, dijawab jam buka.', no: 'Ditanya jam buka, dijawab daftar promo.' },
-  { icon: 'eye', name: 'Kejelasan', tone: 'f3', def: 'Jawaban mudah dipahami: bahasa sederhana dan kalimat pendek.',
+  { icon: 'eye', name: 'Kejelasan', q: 'Pelanggan langsung paham tanpa baca dua kali?', mood: 'happy', tone: 'f3', def: 'Jawaban mudah dipahami: bahasa sederhana dan kalimat pendek.',
     ok: 'Kami buka Senin–Sabtu pukul 08.00–17.00.', no: 'Operasional kami berlangsung pada hari kerja sesuai jadwal yang ditetapkan.' },
-  { icon: 'file-check', name: 'Tidak mengarang informasi', tone: 'f4', def: 'Chatbot hanya menyebut hal yang memang ada di lembar informasi usaha, tanpa menambah janji atau klaim baru seperti gratis ongkir atau diskon.',
+  { icon: 'file-check', name: 'Tidak mengarang informasi', q: 'Adakah janji yang tidak ada di lembar?', mood: 'think', tone: 'f4', def: 'Chatbot hanya menyebut hal yang memang ada di lembar informasi usaha, tanpa menambah janji atau klaim baru seperti gratis ongkir atau diskon.',
     ok: 'Dikirim lewat ekspedisi, ongkir dihitung saat pesan.', no: 'Gratis ongkir ke seluruh Indonesia!' },
-  { icon: 'headset', name: 'Kebutuhan pengalihan', tone: 'f5', def: 'Percakapan yang perlu penanganan manusia diteruskan ke CS.',
+  { icon: 'headset', name: 'Kebutuhan pengalihan', q: 'Perlu CS manusia, atau cukup chatbot?', mood: 'hi', tone: 'f5', def: 'Percakapan yang perlu penanganan manusia diteruskan ke CS.',
     ok: 'Keluhan pesanan rusak dialihkan ke CS manusia.', no: 'Keluhan dijawab “Silakan pesan lagi”.' }
 ];
 const ALUR19 = [
@@ -3575,7 +3602,7 @@ SC.s19 = {
         <p class="lead" style="margin-bottom:14px">Ketuk kartu untuk membaliknya dan membaca artinya.</p>
         <div class="fgrid">${KRIT19.map((k, i) => `<button class="fk ${k.tone} ${S.opened['kr-' + i] ? 'seen' : ''}" data-i="${i}" aria-pressed="false" aria-label="Kriteria ${i + 1}: ${k.name}. Ketuk untuk membalik.">
           <span class="fk-in">
-            <span class="fk-front"><span class="fk-n">${i + 1}</span><span class="fk-ic">${ic(k.icon)}</span><b>${k.name}</b><small>${ic('rotate-3d')} Ketuk untuk membalik</small></span>
+            <span class="fk-front"><span class="fk-n">${i + 1}</span><span class="fk-ic">${ic(k.icon)}</span><span class="fk-say"><span class="fk-bot" aria-hidden="true">${bot(k.mood)}</span><span class="fk-bub">${k.q}</span></span><b>${k.name}</b><small>${ic('rotate-3d')} Ketuk untuk membalik</small></span>
             <span class="fk-back"><b>${k.name}</b><span class="df">${k.def}</span>
               <span class="ex good">${ic('circle-check')}<span>${k.ok}</span></span><span class="ex bad">${ic('circle-x')}<span>${k.no}</span></span></span>
           </span></button>`).join('')}</div>
@@ -5008,7 +5035,7 @@ const AGENT = {
   s05: AG('Menu Materi', 'Ada empat topik. Aku tunjukkan mana yang sebaiknya kamu kerjakan dulu.', [
     ['list-checks', 'Tiap topik punya beberapa bagian. Tombol Mulai membawamu ke bagian pertama.'],
     ['circle-check', 'Topik yang selesai kutandai hijau.'],
-    ['lock', 'Setelah keempatnya selesai, aku buka Kuis dan Projek.']]),
+    ['lock', 'Topik berikutnya kubuka setelah topik sebelumnya selesai. Kuis dan Projek menunggu keempatnya.']]),
   s06: AG('Apa itu chatbot AI?', 'Ada tiga slide. Aku mulai dengan contoh percakapan WhatsApp.', [
     ['message-circle', 'Di slide 1 percakapan berjalan sendiri. Kalau mau cepat, tekan Lewati.'],
     ['mouse-pointer-click', 'Di slide berikutnya, ketuk kartu untuk melihat contoh.'],
@@ -5360,23 +5387,25 @@ SC.s05 = {
     const keys = Object.keys(CARDS), rec = keys.find(k => !S.done[k]), n = materiCount();
     return `<div class="stage wide mm">
       <div class="scene-head"><div><span class="eyebrow">${ic('book-open')} Materi · 90 menit</span><h1 class="title">Menu Materi</h1>
-        <p class="lead" style="margin-top:6px">Pilih topik yang ingin dipelajari. Disarankan berurutan dari A ke D, tetapi boleh langsung ke bagian mana pun.</p></div>
+        <p class="lead" style="margin-top:6px">Belajar bertahap dari Topik A sampai D. Topik berikutnya terbuka setelah topik sebelumnya selesai.</p></div>
         <div class="chip-prog"><span class="ring" style="--pct:${n * 25}" aria-hidden="true"></span><span>${n} dari 4 topik selesai</span></div></div>
       <div class="hm-list mm-list">${keys.map(k => {
-        const c = CARDS[k], d = !!S.done[k], r = rec === k, parts = c.contents.split(' · ');
-        const btn = r ? `<button class="btn3d sm" data-card="${k}" aria-label="Mulai Topik ${k}, ${c.title}">Mulai ${ic('arrow-right')}</button>` : `<button class="btn3d sm alt" data-card="${k}" aria-label="${d ? 'Buka lagi' : 'Buka'} Topik ${k}, ${c.title}">${d ? 'Buka lagi' : 'Buka'}</button>`;
-        return `<article class="cm hm-row mm-row ${d ? 'done' : ''} ${r ? 'rec' : ''}" style="--tone:${TOPIK_TONE[k]}">
+        const c = CARDS[k], d = !!S.done[k], r = rec === k, lk = topicLocked(k), parts = c.contents.split(' · ');
+        const btn = lk ? `<button class="btn3d sm lockb" data-card="${k}" aria-disabled="true" aria-label="Topik ${k}, ${c.title}, terkunci">${ic('lock')} Terkunci</button>` : r ? `<button class="btn3d sm" data-card="${k}" aria-label="Mulai Topik ${k}, ${c.title}">Mulai ${ic('arrow-right')}</button>` : `<button class="btn3d sm alt" data-card="${k}" aria-label="${d ? 'Buka lagi' : 'Buka'} Topik ${k}, ${c.title}">${d ? 'Buka lagi' : 'Buka'}</button>`;
+        return `<article class="cm hm-row mm-row ${d ? 'done' : ''} ${r ? 'rec' : ''} ${lk ? 'locked' : ''}" style="--tone:${TOPIK_TONE[k]}">
           <span class="mm-letter" aria-hidden="true">${k}</span>
           <div class="hm-txt"><h3>${c.title}</h3><p>${c.desc}</p>
-            <ul class="mm-parts" aria-label="Bagian dalam Topik ${k}">${parts.map((t, i) => { const sid = c.scenes[i], seen = d || S.seen[sid]; return `<li><button class="mm-part ${seen ? 'seen' : ''}" data-go="${sid}" aria-label="${t}${seen ? ', sudah dibuka' : ''}">${ic(seen ? 'circle-check' : 'circle')}<span>${t}</span></button></li>`; }).join('')}</ul></div>
+            <ul class="mm-parts" aria-label="Bagian dalam Topik ${k}">${parts.map((t, i) => { const sid = c.scenes[i], seen = d || S.seen[sid]; return `<li><button class="mm-part ${seen ? 'seen' : ''}" ${lk ? 'aria-disabled="true" data-lockk="' + k + '"' : 'data-go="' + sid + '"'} aria-label="${t}${lk ? ', terkunci' : seen ? ', sudah dibuka' : ''}">${ic(seen ? 'circle-check' : 'circle')}<span>${t}</span></button></li>`; }).join('')}</ul></div>
           <div class="hm-meta mm-meta"><span class="hm-min">${ic('target')} ${c.tik}</span><span class="hm-min">${ic('clock')} ${c.min} mnt</span>${d ? `<span class="badge ok">${ic('circle-check')} Selesai</span>` : r ? `<span class="badge rec">${ic('sparkles')} Disarankan</span>` : ''}</div>
           <div class="hm-act">${btn}</div></article>`;
       }).join('')}</div>
-      <p class="mm-note">${ic('info')}<span>Topik tidak dikunci. Kuis, Rangkuman, dan Projek terbuka setelah keempat topik selesai.</span></p>
+      <p class="mm-note">${ic('info')}<span>Topik dibuka bertahap dari A ke D. Kuis, Rangkuman, dan Projek terbuka setelah keempat topik selesai.</span></p>
     </div>`;
   },
   init(root) {
     root.addEventListener('click', e => {
+      const lkb = e.target.closest('[data-lockk],[data-card][aria-disabled="true"]');
+      if (lkb) { const k = lkb.dataset.lockk || lkb.dataset.card; toast(`${ic('lock')}<span>${topicLockMsg(k)}</span>`); SFX.no(); return; }
       const p = e.target.closest('[data-go]'); if (p) { go(p.dataset.go); return; }
       const b = e.target.closest('[data-card]'); if (b) go(CARDS[b.dataset.card].scenes[0]);
     });
